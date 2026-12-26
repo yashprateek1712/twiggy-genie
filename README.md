@@ -23,7 +23,40 @@ The project is designed as a competition-ready prototype with explicit server-si
 | M4 — Genie agent | Implemented | Multi-turn orchestration, provider-configurable LLM calls, real HTTP MCP tool execution, SSE token streaming, conversation history, preference context, tool traces, and confirmation gates. |
 | M5 — Backend guardrails | Implemented | Deterministic server-side diet/allergen checks, closed-restaurant blocking, high-value confirmation, confirmation replay/expiry/user/cart checks, and delivery-address override protection. Catalog text is treated as untrusted input at the LLM boundary. |
 | M6 — Evaluation harness | Implemented; full live evaluation passed | The consolidated live evaluation completed **25/25 intents (100.0%)** with **zero constraint violations** using Groq `openai/gpt-oss-20b`. A separate deterministic run passed **40/40 guardrails scenarios** and **9/9 security checks** without making LLM calls. The reports are committed under `evals/`. |
-| Bonus capabilities | Implemented | SSE agent chat, visible MCP tool traces, preference context derived from order history, order-status SSE, and an optional in-process lifecycle simulator. |
+| G1 — Streaming replies and tool traces | Implemented | `POST /api/agent/chat` streams agent responses over SSE; the web app renders readable MCP tool-call trace cards alongside the conversation. |
+| G2 — Preference memory | Implemented | The agent builds preference context from the authenticated user’s past orders, helping it respond to requests such as “your usual” without mixing users’ histories. |
+| G3 — Live order tracking | Implemented | `GET /api/orders/{id}/events` streams order-status updates over SSE; the web app displays the order lifecycle, which can be advanced through the simulator or the order-advance endpoint. |
+
+## Good-to-have features (G1–G3)
+
+The three good-to-have requirements are implemented in the application. They are separate from the M1–M6 mandatory evaluation results above.
+
+### G1 — Streaming replies with readable tool-call traces
+
+- The frontend sends agent messages to `POST /api/agent/chat`.
+- The backend streams the agent response using server-sent events (SSE), rather than waiting for the complete response before rendering it.
+- MCP tool activity is emitted as trace events and displayed in the UI through the tool-trace cards, so a user can see which commerce tools the agent invoked.
+- The non-streaming `POST /api/agent/chat/sync` endpoint is retained for the live evaluation harness.
+
+**Demo:** Sign in, ask Genie to find food matching a few constraints, and show the response streaming while the tool trace cards identify the restaurant/menu operations.
+
+### G2 — Preference memory from past orders
+
+- The agent can use the authenticated user’s order history as preference context when preparing a response.
+- This supports follow-up requests such as “your usual” or asking for a repeat of a previously ordered meal.
+- Preference context is derived from that user’s own past orders; it is not shared across accounts.
+
+**Demo:** Place or seed a previous order for a demo user, start a new conversation as the same user, and ask Genie for a usual/repeat recommendation. Use the same account so the relevant order history is available.
+
+### G3 — Live order tracking pushed into the chat/application
+
+- `GET /api/orders/{id}/events` exposes order-status updates as an SSE stream for an authenticated user who owns the order.
+- The frontend order tracker subscribes to status updates and reflects the order lifecycle: `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`.
+- The lifecycle can be advanced through `POST /api/orders/{id}/advance`; the optional in-process simulator can advance eligible orders automatically when enabled.
+
+**Demo:** Place an order, open its tracker, then advance the order through the lifecycle. Show the tracker updating as SSE events arrive. On free hosting, use the manual advance endpoint if the in-process simulator pauses or the service sleeps.
+
+These features are implemented locally. Their behavior should also be smoke-tested after deployment because hosting, sleeping instances, and network configuration can affect live SSE connections and the optional simulator.
 
 ## Technology stack
 
@@ -58,7 +91,6 @@ twiggy-genie/
 │   ├── dishes.json
 │   └── intents.json            # 40 evaluation intents
 ├── evals/
-│   ├── guardrails_report_20261226.json
 │   ├── guardrails_report_20261226.json    # Deterministic: 40/40; security: 9/9
 │   └── live_report_postfix_25.json         # Live LLM: 25/25 with GPT-OSS 20B
 ├── backend/
