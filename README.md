@@ -22,7 +22,7 @@ The project is designed as a competition-ready prototype with explicit server-si
 | M3 — Remote MCP server | Implemented | Bearer-token authentication, Streamable HTTP at `/mcp`, exactly eight typed tools, and user-bound expiring single-use order confirmation IDs. |
 | M4 — Genie agent | Implemented | Multi-turn orchestration, provider-configurable LLM calls, real HTTP MCP tool execution, SSE token streaming, conversation history, preference context, tool traces, and confirmation gates. |
 | M5 — Backend guardrails | Implemented | Deterministic server-side diet/allergen checks, closed-restaurant blocking, high-value confirmation, confirmation replay/expiry/user/cart checks, and delivery-address override protection. Catalog text is treated as untrusted input at the LLM boundary. |
-| M6 — Evaluation harness | Implemented; both modes exercised | Deterministic guardrails mode: 40/40 intents and 9/9 security checks passed. Live LLM mode: the first 10 intents completed with 10/10 passed. A larger live run did not complete because the Groq daily request quota was reached. |
+| M6 — Evaluation harness | Implemented; full live evaluation passed | The consolidated live evaluation completed **25/25 intents (100.0%)** with **zero constraint violations** using Groq `openai/gpt-oss-20b`. A separate deterministic run passed **40/40 guardrails scenarios** and **9/9 security checks** without making LLM calls. The reports are committed under `evals/`. |
 | Bonus capabilities | Implemented | SSE agent chat, visible MCP tool traces, preference context derived from order history, order-status SSE, and an optional in-process lifecycle simulator. |
 
 ## Technology stack
@@ -59,7 +59,8 @@ twiggy-genie/
 │   └── intents.json            # 40 evaluation intents
 ├── evals/
 │   ├── guardrails_report_20261226.json
-│   └── live_report_after_allergy_fix.json
+│   ├── guardrails_report_20261226.json    # Deterministic: 40/40; security: 9/9
+│   └── live_report_postfix_25.json         # Live LLM: 25/25 with GPT-OSS 20B
 ├── backend/
 │   ├── requirements.txt
 │   ├── requirements-dev.txt
@@ -135,7 +136,7 @@ Put the generated value in `JWT_SECRET_KEY`. Set the API key for the selected pr
 | `SIMULATOR_MIN_STEP_AGE_SECONDS` | `10` | Minimum age before an active order advances. |
 | `LLM_PROVIDER` | `groq` in `.env.example` | `gemini`, `groq`, or `openai`. |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY` | Empty | Provider API key. Set the key matching `LLM_PROVIDER`. `LLM_API_KEY` can also supply a direct key. |
-| `LLM_MODEL` | Provider default | Optional model override. Current Groq default is `openai/gpt-oss-120b`. |
+| `LLM_MODEL` | Provider default | Optional model override. The recorded 25-intent live run used Groq `openai/gpt-oss-20b`; the `.env.example` may specify a different default. |
 | `LLM_BASE_URL` | Provider default | Optional OpenAI-compatible API base URL override. |
 | `LLM_TIMEOUT_SECONDS` | `45` | LLM request timeout. |
 | `MAX_AGENT_TOOL_STEPS` | `8` | Maximum tool-call loop steps per agent turn. |
@@ -203,6 +204,32 @@ The optional `--with-demo-user` seed flag creates a local demo account:
 
 This is a local demonstration credential only. Do not use it for a public production deployment. The sign-in screen also provides a **Quick Eval Profile** option that uses `POST /api/eval/token` to create an isolated evaluator account.
 
+## Getting an evaluator token
+
+The challenge evaluator can create a fresh user and obtain a bearer token through `POST /api/eval/token`. The endpoint accepts a profile and returns a JWT usable with both the REST API and the MCP server. The example below targets the local backend; replace the host with your deployed API origin when testing a hosted instance.
+
+```bash
+curl -X POST http://localhost:8000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+Successful response:
+
+```json
+{
+  "token": "<jwt-bearer-token>"
+}
+```
+
+Pass the returned token to MCP Inspector or another MCP client in this HTTP header:
+
+```http
+Authorization: Bearer <jwt-bearer-token>
+```
+
+In MCP Inspector, select **Streamable HTTP**, use `http://localhost:8000/mcp` (or `https://YOUR-API.onrender.com/mcp` for the deployed server), and add the `Authorization` header above. Keep the token private. The endpoint can be disabled with `ENABLE_EVAL_TOKEN_ENDPOINT=false` when evaluator access is not required.
+
 ## MCP tools
 
 The MCP server uses Streamable HTTP at `/mcp` and requires `Authorization: Bearer <JWT>`.
@@ -255,27 +282,27 @@ All routes below are mounted on the FastAPI application. Routes marked **Yes** r
 
 ## Testing and evaluation
 
-### Backend tests
+### Backend test suite
 
-From the `backend/` directory:
+Run from the `backend/` directory:
 
 ```bash
 python -m pytest -q tests
 ```
 
-**Verified on 26 December 2026: 20 tests passed.** The suite covers configuration, health, seeding, authentication, commerce, MCP, and agent behavior, including real Uvicorn/Streamable HTTP MCP integration tests.
+**Verified on 26 December 2026: 20 tests passed.** The suite covers configuration, health, database seeding, authentication, commerce operations, MCP authentication/contracts, and agent behavior, including real Uvicorn and Streamable HTTP MCP integration tests.
 
-### Deterministic guardrails evaluation — no LLM calls
+### Deterministic guardrails and MCP contract evaluation
 
-From `backend/`:
+This mode does **not** call an LLM and does not require an LLM API key. Run from `backend/`:
 
 ```bash
-python scripts/run_eval.py --mode guardrails --limit 40 --output ..\evals\guardrails_report_20261226.json
+python scripts/run_eval.py --mode guardrails --limit 40 --output ../evals/guardrails_report_20261226.json
 ```
 
-Recorded result: `evals/guardrails_report_20261226.json`.
+Recorded report: [`evals/guardrails_report_20261226.json`](evals/guardrails_report_20261226.json).
 
-| Metric | Recorded result |
+| Metric | Result |
 | --- | ---: |
 | Intents passed | **40 / 40** |
 | Task success rate | **100.0%** |
@@ -285,27 +312,38 @@ Recorded result: `evals/guardrails_report_20261226.json`.
 | Average latency per intent | `601.14 ms` |
 | Estimated LLM API cost | **$0.00** |
 
-This mode starts an ephemeral local FastAPI/MCP test server backed by a temporary SQLite database. It checks the 40 intent profiles through authenticated MCP calls and runs additional adversarial/security checks. It does not call an LLM; the zero API cost is therefore expected. The nine security checks include unauthenticated MCP rejection, closed-restaurant blocking, injection flagging/sanitization, forged/expired/replayed/cross-user confirmation rejection, address-hijack rejection, and the high-value confirmation gate.
+The deterministic run starts a local FastAPI/MCP test server backed by SQLite, exercises the seeded intent profiles through the backend/MCP contract, and runs additional security checks. The nine checks cover unauthenticated MCP rejection, closed-restaurant blocking, prompt-injection flagging/sanitization, forged confirmation rejection, address-hijack rejection, cross-user confirmation isolation, expired and replayed confirmation rejection, and the high-value double-confirmation rule.
 
-### Live LLM evaluation — real model calls
+### Live end-to-end LLM evaluation
 
-The live mode exercises the agent through the evaluation-token endpoint, synchronous agent chat, the configured LLM, and the real MCP endpoint. It requires a valid provider key and sufficient provider quota.
+Live mode sends real requests to the configured LLM and exercises the agent through the evaluation-token endpoint, synchronous chat endpoint, and MCP server. It requires a valid provider API key and sufficient provider quota.
 
-Run from `backend/`:
+The verified 25-intent run used:
 
-```bash
-python scripts/run_eval.py --mode live --limit 25 --output ..\evals\live_report.json
-```
-
-For a hosted backend:
+- **Provider:** Groq
+- **Model:** `openai/gpt-oss-20b`
+- **Command:**
 
 ```bash
-python scripts/run_eval.py --mode live --base-url https://YOUR-API.onrender.com --limit 25 --output ..\evals\live_report.json
+python scripts/run_eval.py --mode live --limit 25 --delay-seconds 60 --output ../evals/live_report_postfix_25.json
 ```
 
-**Recorded live result (Groq, `openai/gpt-oss-120b`):** the first 10 intents completed with **10/10 passed**, **0 constraint violations**, `979.4 ms` average latency, `0.8` average tool calls, and an estimated total cost of `$0.013384`. Evidence: `evals/live_report_after_allergy_fix.json`.
+**Recorded report:** [`evals/live_report_postfix_25.json`](evals/live_report_postfix_25.json).
 
-A larger 25-intent live run was attempted but did not complete: the Groq daily request quota was reached during execution. Therefore, this repository does **not** claim a completed 25- or 40-intent live LLM score. The 40-intent deterministic result and the 10-intent live result are separate measurements and should be described separately.
+| Metric | Result |
+| --- | ---: |
+| Total intents | **25** |
+| Passed intents | **25 / 25** |
+| Task success rate | **100.0%** |
+| Constraint violations | **0** |
+| Average tool calls per intent | `0.72` |
+| Average latency per intent | `1,184.8 ms` |
+| Estimated total API cost | **$0.008685** |
+| Estimated average cost per intent | **$0.000347** |
+
+Some intents are correctly handled through clarification or refusal responses without invoking an MCP tool, which is why the average tool-call count is below one. The reported cost is the evaluation harness's estimated API cost, not a charge confirmation from the provider.
+
+The earlier GPT-OSS 120B run and allergy-fix regression were used during development. The table above is the final consolidated 25-intent live result and should be treated as the primary live-evaluation evidence. The deterministic guardrails result is a separate evaluation and should not be described as an LLM run.
 
 ## Deployment
 
@@ -335,7 +373,7 @@ The Docker image runs the seed script before starting Uvicorn. The FastAPI lifes
 
 ## Known limitations and scope
 
-- **Live LLM evaluation coverage:** only the first 10 live intents have a completed recorded run. The attempted 25-intent run was interrupted by the Groq daily request quota. A full live benchmark needs sufficient provider quota.
+- **LLM evaluation scope:** the recorded consolidated live evaluation is 25/25 on Groq `openai/gpt-oss-20b`. Results are model- and run-specific; do not assume another provider or model will reproduce the same score without rerunning the evaluation.
 - **Dataset naming inconsistency:** intent 6 refers to `Spice House 7`, while restaurant `R007` is named `Dosa Junction 7`. The exact name search therefore does not resolve to that seeded restaurant.
 - **In-process order simulator:** the optional simulator runs inside the web process. It can pause when a free hosting instance sleeps or restarts. For deterministic demos, call `POST /api/orders/{id}/advance` or run `python -m scripts.order_simulator --once` from `backend/`.
 - **Prompt-injection sanitizer:** regex-based catalog-text sanitization is defense in depth, not a complete natural-language prompt-injection solution. Deterministic commerce rules remain enforced in backend services and do not depend on the regex sanitizer.
