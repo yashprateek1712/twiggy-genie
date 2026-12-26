@@ -11,6 +11,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BASE_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = BASE_DIR.parent
 DEFAULT_DATASET_DIR = REPO_ROOT / "data" / "raw" / "extracted" / "twiggy_genie_v1"
+DEPLOYED_FRONTEND_ORIGIN = "https://twiggy-genie-lyart-zeta.vercel.app"
 
 
 class Settings(BaseSettings):
@@ -28,7 +29,6 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     DEBUG: bool = False
     LOG_LEVEL: str = "INFO"
-
     DATABASE_URL: str = f"sqlite:///{(BASE_DIR / 'twiggy_genie.db').as_posix()}"
 
     JWT_SECRET_KEY: str = "dev-only-insecure-secret-change-in-production-32chars"
@@ -47,13 +47,13 @@ class Settings(BaseSettings):
     MCP_ENABLE_DNS_REBINDING_PROTECTION: bool = False
     MCP_ALLOWED_HOSTS: str = "localhost:*,127.0.0.1:*,testserver"
 
-    # Optional in-process background order simulator (keep false in tests)
+    # Optional in-process background order simulator
     ENABLE_ORDER_SIMULATOR: bool = False
     SIMULATOR_INTERVAL_SECONDS: int = 15
     SIMULATOR_MIN_STEP_AGE_SECONDS: int = 10
 
-    # Configurable LLM integration for Genie AI Agent (Gemini, Groq, or OpenAI-compatible)
-    LLM_PROVIDER: str = "groq"  # gemini | groq | openai
+    # Configurable LLM integration (Gemini, Groq, or OpenAI-compatible)
+    LLM_PROVIDER: str = "groq"
     LLM_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
     GROQ_API_KEY: str = ""
@@ -64,19 +64,19 @@ class Settings(BaseSettings):
     LLM_TIMEOUT_SECONDS: float = 45.0
     MAX_AGENT_TOOL_STEPS: int = 8
 
-    # MCP URL that the Genie agent connects to over Streamable HTTP
+    # MCP URL used by Genie agent to connect over Streamable HTTP
     MCP_SERVER_URL: str = ""
 
     @field_validator("JWT_SECRET_KEY")
     @classmethod
-    def validate_secret_length(cls, v: str) -> str:
-        if len(v) < 16:
+    def validate_secret_length(cls, value: str) -> str:
+        if len(value) < 16:
             raise ValueError("JWT_SECRET_KEY must be at least 16 characters long.")
-        return v
+        return value
 
     @model_validator(mode="after")
     def validate_production_secret(self) -> "Settings":
-        """Refuse known development placeholders when running in production."""
+        """Refuse known development placeholders in production."""
         if self.ENVIRONMENT.strip().lower() == "production":
             secret = self.JWT_SECRET_KEY.strip()
             normalized = secret.lower()
@@ -94,11 +94,15 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        """Configured origins plus this project's fixed Vercel production origin."""
+        origins = [origin.strip().rstrip("/") for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        if DEPLOYED_FRONTEND_ORIGIN not in origins:
+            origins.append(DEPLOYED_FRONTEND_ORIGIN)
+        return origins
 
     @property
     def mcp_allowed_hosts_list(self) -> list[str]:
-        return [h.strip() for h in self.MCP_ALLOWED_HOSTS.split(",") if h.strip()]
+        return [host.strip() for host in self.MCP_ALLOWED_HOSTS.split(",") if host.strip()]
 
     @property
     def resolved_mcp_server_url(self) -> str:
@@ -133,7 +137,6 @@ class Settings(BaseSettings):
             return "https://api.groq.com/openai/v1"
         if provider == "openai":
             return "https://api.openai.com/v1"
-        # Google Gemini OpenAI-compatible endpoint
         return "https://generativelanguage.googleapis.com/v1beta/openai"
 
     @property

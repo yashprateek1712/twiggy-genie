@@ -11,8 +11,15 @@ import type {
   UserProfile,
 } from "./types";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:8000";
+const PRODUCTION_API_BASE = "https://twiggy-genie-api-9je5.onrender.com";
+const LOCAL_API_BASE = "http://localhost:8000";
+
+// NEXT_PUBLIC_* values are embedded at build time by Next.js. The production
+// fallback prevents a missing Vercel variable from silently calling localhost.
+export const API_BASE = (
+  process.env.NEXT_PUBLIC_API_BASE_URL?.trim() ||
+  (process.env.NODE_ENV === "production" ? PRODUCTION_API_BASE : LOCAL_API_BASE)
+).replace(/\/+$/, "");
 
 export class ApiError extends Error {
   status: number;
@@ -21,9 +28,23 @@ export class ApiError extends Error {
 
   constructor(message: string, status: number, code?: string, details?: Record<string, unknown>) {
     super(message);
+    this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.details = details;
+  }
+}
+
+async function fetchApi(url: string, options: RequestInit = {}): Promise<Response> {
+  try {
+    return await fetch(url, options);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Network request failed";
+    throw new ApiError(
+      `Could not reach the Twiggy Genie backend at ${API_BASE}. Check that the Render API is live and that CORS_ORIGINS includes https://twiggy-genie-lyart-zeta.vercel.app. (${reason})`,
+      0,
+      "network_error"
+    );
   }
 }
 
@@ -36,20 +57,18 @@ async function request<T>(
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string> | undefined),
   };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  const resp = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  if (resp.status === 204) {
-    return undefined as T;
-  }
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const resp = await fetchApi(`${API_BASE}${path}`, { ...options, headers });
+  if (resp.status === 204) return undefined as T;
+
   const body = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     const detail =
       typeof body?.detail === "string"
         ? body.detail
         : Array.isArray(body?.detail)
-          ? body.detail.map((d: { msg?: string }) => d.msg).join(", ")
+          ? body.detail.map((item: { msg?: string }) => item.msg).join(", ")
           : `Request failed (HTTP ${resp.status})`;
     throw new ApiError(detail, resp.status, body?.error, body?.details);
   }
@@ -117,13 +136,11 @@ export async function searchRestaurants(
   token: string,
   params: Record<string, string | number | boolean | undefined>
 ): Promise<{ count: number; city: string; restaurants: RestaurantItem[] }> {
-  const qs = new URLSearchParams();
-  Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined && v !== "" && v !== false) {
-      qs.set(k, String(v));
-    }
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== "" && value !== false) query.set(key, String(value));
   });
-  return request(`/api/restaurants?${qs.toString()}`, {}, token);
+  return request(`/api/restaurants?${query.toString()}`, {}, token);
 }
 
 export async function getMenu(token: string, restaurantId: string): Promise<MenuResponse> {
@@ -212,9 +229,8 @@ export async function parseSSEStream(
   response: Response,
   onEvent: (eventName: string, data: Record<string, unknown>) => void
 ): Promise<void> {
-  if (!response.body) {
-    throw new Error("Streaming response body missing.");
-  }
+  if (!response.body) throw new Error("Streaming response body missing.");
+
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -223,31 +239,29 @@ export async function parseSSEStream(
     const { done, value } = await reader.read();
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
+    let separatorIndex = buffer.indexOf("\n\n");
 
-    let sepIndex = buffer.indexOf("\n\n");
-    while (sepIndex !== -1) {
-      const rawBlock = buffer.slice(0, sepIndex);
-      buffer = buffer.slice(sepIndex + 2);
-
+    while (separatorIndex !== -1) {
+      const rawBlock = buffer.slice(0, separatorIndex);
+      buffer = buffer.slice(separatorIndex + 2);
       let eventName = "message";
       const dataLines: string[] = [];
+
       for (const rawLine of rawBlock.split("\n")) {
         const line = rawLine.trimEnd();
         if (!line || line.startsWith(":")) continue;
-        if (line.startsWith("event:")) {
-          eventName = line.slice(6).trim();
-        } else if (line.startsWith("data:")) {
-          dataLines.push(line.slice(5).trim());
-        }
+        if (line.startsWith("event:")) eventName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
       }
+
       if (dataLines.length > 0) {
         try {
           onEvent(eventName, JSON.parse(dataLines.join("\n")));
         } catch {
-          // Ignore malformed keepalives
+          // Ignore malformed keepalive or non-JSON SSE frames.
         }
       }
-      sepIndex = buffer.indexOf("\n\n");
+      separatorIndex = buffer.indexOf("\n\n");
     }
   }
 }
@@ -259,7 +273,7 @@ export async function streamGenieChat(
   onEvent: (eventName: string, data: Record<string, unknown>) => void,
   signal?: AbortSignal
 ): Promise<void> {
-  const resp = await fetch(`${API_BASE}/api/agent/chat`, {
+  const resp = await fetchApi(`${API_BASE}/api/agent/chat`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -268,7 +282,6 @@ export async function streamGenieChat(
     body: JSON.stringify({ message, conversation_id: conversationId }),
     signal,
   });
-
   if (!resp.ok) {
     const body = await resp.json().catch(() => ({}));
     throw new ApiError(
@@ -285,14 +298,12 @@ export async function subscribeOrderEvents(
   onUpdate: (order: OrderRecord) => void,
   signal: AbortSignal
 ): Promise<void> {
-  const resp = await fetch(`${API_BASE}/api/orders/${encodeURIComponent(orderId)}/events`, {
+  const resp = await fetchApi(`${API_BASE}/api/orders/${encodeURIComponent(orderId)}/events`, {
     headers: { Authorization: `Bearer ${token}` },
     signal,
   });
   if (!resp.ok) return;
   await parseSSEStream(resp, (eventName, data) => {
-    if (eventName === "order_status") {
-      onUpdate(data as unknown as OrderRecord);
-    }
+    if (eventName === "order_status") onUpdate(data as unknown as OrderRecord);
   });
 }
