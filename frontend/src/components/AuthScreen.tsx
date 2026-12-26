@@ -122,8 +122,26 @@ export function AuthScreen({
         </a>
 
         <nav className="hidden items-center gap-8 text-sm font-medium text-stone-600 md:flex">
-          <a href="#how-it-works" className="transition hover:text-[#e96d13]">How it works</a>
-          <a href="#safety" className="transition hover:text-[#e96d13]">Safety</a>
+          <a
+            href="#how-it-works"
+            onClick={(event) => {
+              event.preventDefault();
+              document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+            className="transition hover:text-[#e96d13]"
+          >
+            How it works
+          </a>
+          <a
+            href="#safety"
+            onClick={(event) => {
+              event.preventDefault();
+              document.getElementById("safety")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+            className="transition hover:text-[#e96d13]"
+          >
+            Safety
+          </a>
           <a href="#get-started" className="rounded-full bg-[#f47b20] px-5 py-2.5 font-semibold text-white shadow-md shadow-orange-200 transition hover:-translate-y-0.5 hover:bg-[#e96d13]">
             Get started <ArrowRight className="ml-1 inline h-4 w-4" />
           </a>
@@ -243,7 +261,7 @@ export function AuthScreen({
                     autoComplete="name"
                     value={fullName}
                     onChange={(event) => setFullName(event.target.value)}
-                    placeholder="Aarav Sharma"
+                    placeholder="Prateek Srivastav"
                     className="w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
                   />
                 </div>
@@ -411,7 +429,7 @@ export function AuthScreen({
         </section>
       </section>
 
-      <section id="how-it-works" className="relative z-10 border-t border-orange-100 bg-white/75">
+      <section id="how-it-works" className="relative z-10 scroll-mt-6 border-t border-orange-100 bg-white/75">
         <div className="mx-auto w-full max-w-[1440px] px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
           <div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
@@ -420,7 +438,7 @@ export function AuthScreen({
             </div>
             <p className="max-w-md text-sm leading-6 text-stone-500">Genie connects natural conversation with real restaurant, menu, cart and order tools.</p>
           </div>
-          <div id="safety" className="grid gap-4 md:grid-cols-3">
+          <div id="safety" className="scroll-mt-6 grid gap-4 md:grid-cols-3">
             {benefits.map(({ icon: Icon, title, description }, index) => (
               <article key={title} className="rounded-2xl border border-orange-100 bg-[#fffaf5] p-5 transition hover:-translate-y-1 hover:shadow-lg hover:shadow-orange-100/70">
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 text-[#e87518]">
