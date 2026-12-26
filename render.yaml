@@ -35,4 +35,4 @@ services:
       - key: GROQ_API_KEY
         sync: false # Set in Render dashboard (never commit!)
       - key: LLM_MODEL
-        value: openai/gpt-oss-120b
+        value: openai/gpt-oss-20b
