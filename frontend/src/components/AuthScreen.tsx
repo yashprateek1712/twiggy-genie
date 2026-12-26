@@ -1,13 +1,52 @@
 "use client";
 
 import { useState } from "react";
-import { ShieldCheck, Sparkles, UtensilsCrossed } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChefHat,
+  Clock3,
+  Leaf,
+  LockKeyhole,
+  MapPin,
+  ShieldCheck,
+  Sparkles,
+  UtensilsCrossed,
+} from "lucide-react";
 import { getMe, issueEvalToken, loginUser, registerUser } from "@/lib/api";
 import { ALLERGEN_OPTIONS, CITY_OPTIONS, type DietType, type UserProfile } from "@/lib/types";
 
 type Mode = "eval" | "login" | "register";
 
-export function AuthScreen({ onAuthenticated }: { onAuthenticated: (token: string, user: UserProfile) => void }) {
+const modeOptions: { id: Mode; label: string }[] = [
+  { id: "eval", label: "Quick demo" },
+  { id: "login", label: "Sign in" },
+  { id: "register", label: "Create account" },
+];
+
+const benefits = [
+  {
+    icon: ShieldCheck,
+    title: "Safety comes first",
+    description: "Diet and allergen rules are enforced by the backend, not just the AI prompt.",
+  },
+  {
+    icon: Clock3,
+    title: "Know before you order",
+    description: "See delivery estimates, review your cart, and confirm before an order is placed.",
+  },
+  {
+    icon: ChefHat,
+    title: "One simple conversation",
+    description: "Discover restaurants, explore menus, and manage your order with Genie.",
+  },
+];
+
+export function AuthScreen({
+  onAuthenticated,
+}: {
+  onAuthenticated: (token: string, user: UserProfile) => void;
+}) {
   const [mode, setMode] = useState<Mode>("eval");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,19 +60,22 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (token: strin
   const [error, setError] = useState<string | null>(null);
 
   const toggleAllergen = (item: string) => {
-    setAllergens((prev) => (prev.includes(item) ? prev.filter((a) => a !== item) : [...prev, item]));
+    setAllergens((prev) =>
+      prev.includes(item) ? prev.filter((allergen) => allergen !== item) : [...prev, item]
+    );
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setLoading(true);
     setError(null);
+
     try {
       if (mode === "login") {
-        const res = await loginUser(email, password);
-        onAuthenticated(res.access_token, res.user);
+        const result = await loginUser(email, password);
+        onAuthenticated(result.access_token, result.user);
       } else if (mode === "register") {
-        const res = await registerUser({
+        const result = await registerUser({
           email,
           full_name: fullName,
           password,
@@ -43,7 +85,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (token: strin
           address,
           default_budget: budget.trim() ? Number(budget) : null,
         });
-        onAuthenticated(res.access_token, res.user);
+        onAuthenticated(result.access_token, result.user);
       } else {
         const { token } = await issueEvalToken({
           diet,
@@ -55,232 +97,357 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (token: strin
         onAuthenticated(token, profile);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
+      setError(err instanceof Error ? err.message : "Authentication failed. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-neutral-950 via-neutral-900 to-orange-950">
-      <div className="w-full max-w-4xl grid md:grid-cols-2 rounded-3xl overflow-hidden shadow-2xl border border-white/10 bg-white">
-        {/* Left brand panel */}
-        <div className="bg-neutral-950 text-white p-8 flex flex-col justify-between">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-twiggy-500/20 text-twiggy-500 text-xs font-medium mb-6">
-              <Sparkles className="w-3.5 h-3.5" />
-              India AI Open Round 2
-            </div>
-            <div className="flex items-center gap-2.5 mb-3">
-              <div className="w-10 h-10 rounded-xl bg-twiggy-500 flex items-center justify-center">
-                <UtensilsCrossed className="w-5 h-5 text-white" />
-              </div>
-              <h1 className="text-2xl font-bold tracking-tight">Twiggy Genie</h1>
-            </div>
-            <p className="text-neutral-400 text-sm leading-relaxed">
-              Natural-language food ordering powered by a remote Streamable HTTP MCP server with
-              server-enforced dietary, allergen, confirmation, and prompt-injection guardrails.
-            </p>
+    <main className="relative min-h-screen overflow-hidden bg-[#fffaf5] text-[#24211f]">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -right-40 -top-44 h-[30rem] w-[30rem] rounded-full bg-orange-100/70 blur-3xl" />
+        <div className="absolute -bottom-48 -left-40 h-[28rem] w-[28rem] rounded-full bg-amber-100/65 blur-3xl" />
+      </div>
+
+      <header className="relative z-10 mx-auto flex w-full max-w-[1440px] items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
+        <a href="#home" className="flex items-center gap-3" aria-label="Twiggy Genie home">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#f47b20] text-white shadow-lg shadow-orange-200/70">
+            <UtensilsCrossed className="h-5 w-5" />
+          </span>
+          <span className="leading-tight">
+            <span className="block text-lg font-extrabold tracking-tight text-[#25211e]">Twiggy Genie</span>
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a56b42]">Food, made thoughtful</span>
+          </span>
+        </a>
+
+        <nav className="hidden items-center gap-8 text-sm font-medium text-stone-600 md:flex">
+          <a href="#how-it-works" className="transition hover:text-[#e96d13]">How it works</a>
+          <a href="#safety" className="transition hover:text-[#e96d13]">Safety</a>
+          <a href="#get-started" className="rounded-full bg-[#f47b20] px-5 py-2.5 font-semibold text-white shadow-md shadow-orange-200 transition hover:-translate-y-0.5 hover:bg-[#e96d13]">
+            Get started <ArrowRight className="ml-1 inline h-4 w-4" />
+          </a>
+        </nav>
+        <a href="#get-started" className="rounded-full bg-[#f47b20] px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-orange-200 md:hidden">
+          Get started
+        </a>
+      </header>
+
+      <section id="home" className="relative z-10 mx-auto grid w-full max-w-[1440px] items-center gap-12 px-5 pb-14 pt-8 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:px-12 lg:pb-20 lg:pt-12">
+        <div className="max-w-2xl">
+          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white/80 px-3.5 py-2 text-xs font-bold text-[#bd5b13] shadow-sm shadow-orange-100">
+            <Sparkles className="h-4 w-4" />
+            India AI Open · Round 2
+            <span className="ml-1 h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            AI-powered ordering
           </div>
 
-          <div className="space-y-3 pt-8 text-xs text-neutral-300">
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>Hard backend blocking for allergens, diet mismatches, and closed kitchens.</span>
+          <h1 className="max-w-2xl text-[2.8rem] font-black leading-[1.04] tracking-[-0.055em] text-[#211e1b] sm:text-6xl lg:text-[4.35rem]">
+            Your next great meal is just <span className="text-[#f0781c]">a conversation</span> away.
+          </h1>
+          <p className="mt-6 max-w-xl text-base leading-8 text-stone-600 sm:text-lg">
+            Meet Genie, your thoughtful food-ordering companion. Tell it what you love, what to avoid,
+            and when you need it. Discover meals with clear choices and safety built in.
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3 text-sm font-semibold text-stone-700">
+            <span className="inline-flex items-center gap-2 rounded-full border border-orange-100 bg-white px-4 py-2.5 shadow-sm">
+              <Leaf className="h-4 w-4 text-emerald-600" /> Dietary-aware picks
+            </span>
+            <span className="inline-flex items-center gap-2 rounded-full border border-orange-100 bg-white px-4 py-2.5 shadow-sm">
+              <ShieldCheck className="h-4 w-4 text-[#ed791c]" /> Allergen safeguards
+            </span>
+            <span className="inline-flex items-center gap-2 rounded-full border border-orange-100 bg-white px-4 py-2.5 shadow-sm">
+              <MapPin className="h-4 w-4 text-[#ed791c]" /> ETA-aware discovery
+            </span>
+          </div>
+
+          <div className="mt-11 rounded-[2rem] border border-orange-100 bg-white/85 p-5 shadow-[0_18px_60px_-38px_rgba(154,82,23,0.28)] sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#c66d2c]">A little taste of Genie</p>
+                <p className="mt-1 text-sm font-semibold text-stone-800">Try a natural request</p>
+              </div>
+              <span className="rounded-full bg-orange-50 px-3 py-1 text-[11px] font-bold text-[#c66d2c]">Example prompt</span>
             </div>
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>Single-use, cart-hashed confirmation IDs plus second check above ₹2,000.</span>
+            <div className="mt-4 flex items-start gap-3 rounded-2xl bg-[#fff5eb] p-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f47b20] text-white">
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <p className="text-sm leading-6 text-stone-700">
+                “Find something spicy and vegetarian under ₹300, without peanuts, delivered in 30 minutes.”
+              </p>
             </div>
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>Visible MCP tool-call traces on every assistant turn.</span>
+            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-stone-500">
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Checks dietary fit</span>
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Filters allergens</span>
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Shows options first</span>
             </div>
           </div>
         </div>
 
-        {/* Right auth form */}
-        <div className="p-8">
-          <div className="flex rounded-xl bg-neutral-100 p-1 mb-6 text-xs font-medium">
-            {(
-              [
-                ["eval", "Quick Eval Profile"],
-                ["login", "Sign In"],
-                ["register", "Register"],
-              ] as [Mode, string][]
-            ).map(([m, label]) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => {
-                  setMode(m);
-                  setError(null);
-                }}
-                className={`flex-1 py-2 rounded-lg transition ${
-                  mode === m ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-500 hover:text-neutral-800"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
-                {error}
-              </div>
-            )}
-
-            {mode === "register" && (
+        <section id="get-started" className="w-full scroll-mt-8">
+          <div className="mx-auto w-full max-w-[560px] rounded-[2rem] border border-orange-100 bg-white p-5 shadow-[0_28px_90px_-42px_rgba(153,82,28,0.32)] sm:p-8 lg:ml-auto">
+            <div className="mb-6 flex items-start justify-between gap-4">
               <div>
-                <label className="block text-xs font-medium text-neutral-600 mb-1">Full Name</label>
-                <input
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Aarav Sharma"
-                  className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-twiggy-500/40"
-                />
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#d16c20]">Welcome to Twiggy</p>
+                <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-[#26211d] sm:text-3xl">
+                  {mode === "eval" ? "Try Genie in a moment." : mode === "login" ? "Welcome back." : "Let’s get you started."}
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-stone-500">
+                  {mode === "eval"
+                    ? "Start a private demo session. No account creation needed."
+                    : mode === "login"
+                      ? "Sign in to continue to your food workspace."
+                      : "Create your account and save your food preferences."}
+                </p>
               </div>
-            )}
+              <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-[#ef791d] sm:flex">
+                {mode === "login" ? <LockKeyhole className="h-5 w-5" /> : <UtensilsCrossed className="h-5 w-5" />}
+              </span>
+            </div>
 
-            {(mode === "login" || mode === "register") && (
-              <>
+            <div className="mb-6 grid grid-cols-3 rounded-2xl bg-[#fff5ec] p-1.5">
+              {modeOptions.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => {
+                    setMode(option.id);
+                    setError(null);
+                  }}
+                  className={`rounded-xl px-2 py-3 text-xs font-bold transition sm:text-sm ${
+                    mode === option.id
+                      ? "bg-white text-[#d96917] shadow-sm ring-1 ring-orange-100"
+                      : "text-stone-500 hover:text-stone-800"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-5">
+              {error && (
+                <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                  {error}
+                </div>
+              )}
+
+              {mode === "register" && (
                 <div>
-                  <label className="block text-xs font-medium text-neutral-600 mb-1">Email</label>
+                  <label htmlFor="full-name" className="mb-2 block text-xs font-bold uppercase tracking-wide text-stone-600">Full name</label>
                   <input
+                    id="full-name"
                     required
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-twiggy-500/40"
+                    autoComplete="name"
+                    value={fullName}
+                    onChange={(event) => setFullName(event.target.value)}
+                    placeholder="Aarav Sharma"
+                    className="w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-neutral-600 mb-1">Password</label>
-                  <input
-                    required
-                    type="password"
-                    minLength={mode === "register" ? 8 : 1}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === "register" ? "Min 8 characters" : "Password"}
-                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-twiggy-500/40"
-                  />
-                </div>
-              </>
-            )}
+              )}
 
-            {mode === "login" && (
-              <p className="text-[11px] text-neutral-500">
-                Local seeded test login (with <code>--with-demo-user</code>):{" "}
-                <code>demo@example.com</code> / <code>TwiggyDemo@123</code>
-              </p>
-            )}
-
-            {mode !== "login" && (
-              <>
-                <div>
-                  <label className="block text-xs font-medium text-neutral-600 mb-1.5">Diet</label>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {(["veg", "jain", "egg", "nonveg"] as DietType[]).map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => setDiet(opt)}
-                        className={`py-1.5 rounded-lg text-xs font-medium border transition ${
-                          diet === opt
-                            ? "bg-twiggy-500 text-white border-twiggy-500"
-                            : "border-neutral-200 text-neutral-700 hover:border-twiggy-500"
-                        }`}
-                      >
-                        {opt === "egg" ? "Egg" : opt === "nonveg" ? "Non-Veg" : opt.toUpperCase()}
-                      </button>
-                    ))}
+              {(mode === "login" || mode === "register") && (
+                <>
+                  <div>
+                    <label htmlFor="email" className="mb-2 block text-xs font-bold uppercase tracking-wide text-stone-600">Email address</label>
+                    <input
+                      id="email"
+                      required
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                    />
                   </div>
-                </div>
+                  <div>
+                    <label htmlFor="password" className="mb-2 block text-xs font-bold uppercase tracking-wide text-stone-600">Password</label>
+                    <input
+                      id="password"
+                      required
+                      type="password"
+                      minLength={mode === "register" ? 8 : 1}
+                      autoComplete={mode === "register" ? "new-password" : "current-password"}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder={mode === "register" ? "At least 8 characters" : "Enter your password"}
+                      className="w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                    />
+                  </div>
+                </>
+              )}
 
-                <div>
-                  <label className="block text-xs font-medium text-neutral-600 mb-1.5">Allergens</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {ALLERGEN_OPTIONS.map((item) => {
-                      const active = allergens.includes(item);
-                      return (
+              {mode === "login" && (
+                <p className="rounded-xl bg-stone-50 px-3.5 py-3 text-xs leading-5 text-stone-500">
+                  Local seeded test login (only when seeded with <code className="font-semibold text-stone-700">--with-demo-user</code>):{" "}
+                  <code className="font-semibold text-stone-700">demo@example.com</code> /{" "}
+                  <code className="font-semibold text-stone-700">TwiggyDemo@123</code>
+                </p>
+              )}
+
+              {mode !== "login" && (
+                <>
+                  <div>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold uppercase tracking-wide text-stone-600">Your food preference</label>
+                      <span className="text-[11px] text-stone-400">Choose one</span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {(["veg", "jain", "egg", "nonveg"] as DietType[]).map((option) => (
                         <button
-                          key={item}
+                          key={option}
                           type="button"
-                          onClick={() => toggleAllergen(item)}
-                          className={`px-2.5 py-1 rounded-full text-[11px] border transition ${
-                            active
-                              ? "bg-rose-600 text-white border-rose-600"
-                              : "bg-neutral-50 text-neutral-600 border-neutral-200 hover:border-rose-400"
+                          aria-pressed={diet === option}
+                          onClick={() => setDiet(option)}
+                          className={`rounded-xl border px-2 py-3 text-xs font-bold transition sm:text-sm ${
+                            diet === option
+                              ? "border-[#f47b20] bg-[#f47b20] text-white shadow-md shadow-orange-100"
+                              : "border-stone-200 bg-white text-stone-600 hover:border-orange-300 hover:bg-orange-50"
                           }`}
                         >
-                          {item.replace("_", " ")}
+                          {option === "egg" ? "Egg" : option === "nonveg" ? "Non-veg" : option.toUpperCase()}
                         </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-neutral-600 mb-1">City</label>
-                    <select
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
-                    >
-                      {CITY_OPTIONS.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
                       ))}
-                    </select>
+                    </div>
                   </div>
+
                   <div>
-                    <label className="block text-xs font-medium text-neutral-600 mb-1">Budget (₹)</label>
-                    <input
-                      type="number"
-                      min={50}
-                      value={budget}
-                      onChange={(e) => setBudget(e.target.value)}
-                      className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
-                    />
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold uppercase tracking-wide text-stone-600">Allergens to avoid</label>
+                      <span className="text-[11px] text-stone-400">Select all that apply</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {ALLERGEN_OPTIONS.map((item) => {
+                        const active = allergens.includes(item);
+                        return (
+                          <button
+                            key={item}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => toggleAllergen(item)}
+                            className={`rounded-full border px-3 py-2 text-xs font-semibold capitalize transition ${
+                              active
+                                ? "border-rose-500 bg-rose-50 text-rose-700 ring-1 ring-rose-100"
+                                : "border-stone-200 bg-white text-stone-500 hover:border-rose-300 hover:text-rose-700"
+                            }`}
+                          >
+                            {item.replace("_", " ")}
+                            {active && <CheckCircle2 className="ml-1.5 inline h-3.5 w-3.5" />}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="city" className="mb-2 block text-xs font-bold uppercase tracking-wide text-stone-600">Delivery city</label>
+                      <select
+                        id="city"
+                        value={city}
+                        onChange={(event) => setCity(event.target.value)}
+                        className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-sm text-stone-700 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                      >
+                        {CITY_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="budget" className="mb-2 block text-xs font-bold uppercase tracking-wide text-stone-600">Budget (₹)</label>
+                      <input
+                        id="budget"
+                        type="number"
+                        min={50}
+                        value={budget}
+                        onChange={(event) => setBudget(event.target.value)}
+                        className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-sm text-stone-700 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                      />
+                    </div>
+                  </div>
+
+                  {mode === "register" && (
+                    <div>
+                      <label htmlFor="address" className="mb-2 block text-xs font-bold uppercase tracking-wide text-stone-600">Delivery address</label>
+                      <input
+                        id="address"
+                        value={address}
+                        onChange={(event) => setAddress(event.target.value)}
+                        placeholder="Street, area, city"
+                        className="w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#f47b20] px-5 py-4 text-sm font-extrabold text-white shadow-lg shadow-orange-200 transition hover:-translate-y-0.5 hover:bg-[#e96d13] hover:shadow-xl hover:shadow-orange-200/80 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loading
+                  ? "Please wait..."
+                  : mode === "eval"
+                    ? "Start Quick Demo"
+                    : mode === "login"
+                      ? "Sign in to Twiggy Genie"
+                      : "Create my account"}
+                {!loading && <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />}
+              </button>
+
+              {mode === "eval" && (
+                <p className="text-center text-xs leading-5 text-stone-500">
+                  Creates an isolated demo session. <span className="font-semibold text-stone-700">No registration required.</span>
+                </p>
+              )}
+            </form>
+          </div>
+          <div className="mx-auto mt-5 flex max-w-[560px] items-center justify-center gap-2 text-xs text-stone-500">
+            <LockKeyhole className="h-3.5 w-3.5 text-emerald-600" /> Your profile and orders stay tied to your account.
+          </div>
+        </section>
+      </section>
+
+      <section id="how-it-works" className="relative z-10 border-t border-orange-100 bg-white/75">
+        <div className="mx-auto w-full max-w-[1440px] px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
+          <div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#d16c20]">A better way to order</p>
+              <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-[#28231f] sm:text-3xl">Thoughtful choices, from first message to delivery.</h2>
+            </div>
+            <p className="max-w-md text-sm leading-6 text-stone-500">Genie connects natural conversation with real restaurant, menu, cart and order tools.</p>
+          </div>
+          <div id="safety" className="grid gap-4 md:grid-cols-3">
+            {benefits.map(({ icon: Icon, title, description }, index) => (
+              <article key={title} className="rounded-2xl border border-orange-100 bg-[#fffaf5] p-5 transition hover:-translate-y-1 hover:shadow-lg hover:shadow-orange-100/70">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 text-[#e87518]">
+                  <Icon className="h-5 w-5" />
                 </div>
-
-                {mode === "register" && (
-                  <div>
-                    <label className="block text-xs font-medium text-neutral-600 mb-1">Delivery Address</label>
-                    <input
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
-                    />
-                  </div>
-                )}
-              </>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 rounded-xl bg-twiggy-500 text-white font-semibold text-sm hover:bg-twiggy-600 transition disabled:opacity-60"
-            >
-              {loading
-                ? "Please wait..."
-                : mode === "eval"
-                  ? "Launch Isolated Session (/api/eval/token)"
-                  : mode === "login"
-                    ? "Sign In"
-                    : "Create Account"}
-            </button>
-          </form>
+                <div className="mt-4 flex items-center gap-2">
+                  <span className="text-xs font-bold text-[#d16c20]">0{index + 1}</span>
+                  <h3 className="font-bold text-stone-800">{title}</h3>
+                </div>
+                <p className="mt-2 text-sm leading-6 text-stone-500">{description}</p>
+              </article>
+            ))}
+          </div>
         </div>
-      </div>
-    </div>
+      </section>
+
+      <footer className="relative z-10 border-t border-orange-100 bg-[#fffaf5]">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-5 py-6 text-xs text-stone-500 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
+          <span className="font-bold text-stone-700">Twiggy Genie <span className="font-normal text-stone-400">· AI-powered food ordering</span></span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>Thoughtful food discovery, with safety built in.</span>
+            <span aria-label="Created by Prateek Srivastav" className="text-stone-400">
+              <span className="mx-1 text-orange-300">·</span> Created by <strong className="font-semibold text-stone-600">Prateek Srivastav</strong>
+            </span>
+          </span>
+        </div>
+      </footer>
+    </main>
   );
 }
