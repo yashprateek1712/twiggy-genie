@@ -1,0 +1,15 @@
+**/.venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/.pytest_cache
+.env
+backend/.env
+frontend/node_modules
+frontend/.next
+frontend/.env.local
+.git
+evals/*.json

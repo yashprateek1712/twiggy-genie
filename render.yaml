@@ -1,0 +1,38 @@
+# PostgreSQL is hosted on Neon so the database does not expire after Render's
+# 30-day Free Postgres trial. Create a Neon project and set DATABASE_URL in
+# the Render service environment before relying on production data.
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false # Paste the Neon PostgreSQL connection string (postgresql://...sslmode=require)
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: ENABLE_EVAL_TOKEN_ENDPOINT
+        value: "true"
+      - key: ENABLE_ORDER_SIMULATOR
+        value: "true"
+      - key: SIMULATOR_INTERVAL_SECONDS
+        value: "20"
+      - key: SIMULATOR_MIN_STEP_AGE_SECONDS
+        value: "15"
+      - key: PUBLIC_BASE_URL
+        sync: false # Set to your Render service URL, e.g. https://twiggy-genie-api.onrender.com
+      - key: CORS_ORIGINS
+        sync: false # Set to your Vercel frontend URL, e.g. https://twiggy-genie.vercel.app
+      - key: MCP_ALLOWED_HOSTS
+        value: "*.onrender.com,localhost:*,127.0.0.1:*"
+      - key: LLM_PROVIDER
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false # Set in Render dashboard (never commit!)
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
