@@ -146,7 +146,7 @@ erDiagram
     ORDERS {
         string id PK
         string user_id FK
-        string confirmation_id FK_UK
+        string confirmation_id FK, UK
         string status
         int subtotal
         int delivery_fee
@@ -211,6 +211,17 @@ sequenceDiagram
 - The MCP tool resolves the authenticated user from the verified token context and checks that the user exists and is active.
 - REST routes and MCP tools scope user-owned resources to the authenticated user's identity. Cart, order, confirmation, and conversation identifiers are not treated as authorization by themselves.
 - `/api/eval/token` creates an isolated evaluator account with a generated unusable password hash and returns a JWT. It is a competition/evaluation utility, not a replacement for normal account registration.
+
+The evaluator-token request contract is:
+
+```http
+POST /api/eval/token
+Content-Type: application/json
+
+{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}
+```
+
+The response is `{"token":"<jwt-bearer-token>"}`. An MCP client sends that value as `Authorization: Bearer <jwt-bearer-token>` to `/mcp`. The README includes a runnable `curl` example for local and deployed testing.
 
 ## 5. MCP contract
 
@@ -326,6 +337,7 @@ Implementation notes:
 - Model tool definitions are built from the actual MCP tool list at runtime; the agent does not maintain a separate hard-coded commerce implementation.
 - `MAX_AGENT_TOOL_STEPS` bounds the model/tool loop (default: 8).
 - Conversation context includes a bounded recent message history, stored tool traces, a profile-derived preference summary, and a current cart snapshot so follow-ups such as “make it two” can be interpreted against live state.
+- The agent prompt directs the model to ask a clarifying question when required intent details are ambiguous. For checkout, the agent must call `preview_order`, present the returned cart/price summary, and wait for an explicit user confirmation before requesting `place_order`; the backend independently validates the confirmation ID and applicable high-value confirmation. Prompt instructions improve behavior, but server-side order invariants remain authoritative.
 - The agent yields SSE events for metadata, streamed text tokens, tool starts/ends, and cart updates. Errors are surfaced as error events.
 - LLM provider/model/API key are environment-configurable. Keys belong in hosting environment variables, never in source control or frontend `NEXT_PUBLIC_*` variables.
 
@@ -387,13 +399,24 @@ Evidence: `evals/guardrails_report_20261226.json`.
 - Uses the configured provider to exercise agent reasoning, tool calls, and end-to-end responses.
 - Records task success, constraint violations, tool calls, latency, and estimated token cost.
 
-**Recorded Groq result for the first 10 intents:** 10/10 passed, zero constraint violations, 0.8 average tool calls, 979.4 ms average latency, and estimated total API cost of $0.013384. Model: `openai/gpt-oss-120b`. Evidence: `evals/live_report_after_allergy_fix.json`.
+**Final consolidated result, 26 December 2026:** the Groq `openai/gpt-oss-20b` run completed all 25 intents successfully. It recorded zero constraint violations. This is the primary live-evaluation result; earlier GPT-OSS 120B runs and smaller regression runs were development checks and should not be combined with this result.
 
-A later 25-intent attempt was interrupted after the Groq daily request quota was reached. No completed 25- or 40-intent live score is claimed. A larger live evaluation requires enough provider quota for all model requests and retries.
+| Metric | Result |
+| --- | ---: |
+| Total intents | **25** |
+| Passed intents | **25 / 25** |
+| Task success rate | **100.0%** |
+| Constraint violations | **0** |
+| Average tool calls per intent | `0.72` |
+| Average latency per intent | `1,184.8 ms` |
+| Estimated total API cost | **$0.008685** |
+| Estimated average cost per intent | **$0.000347** |
+
+Evidence: `evals/live_report_postfix_25.json`. The cost is the evaluation harness's estimate, not a charge confirmation from the provider. The deterministic guardrails result above is a separate evaluation and must not be described as an LLM run.
 
 ### Unit/integration tests
 
-The backend test command is `python -m pytest -q tests` from `backend/`. The verified 26 December 2026 run completed with **20 passed**. Coverage includes configuration, health, seed data, authentication, commerce, agent behavior, and MCP integration.
+The backend test command is `python -m pytest -q tests` from `backend/`. The verified 26 December 2026 run completed with **21 passed** in 32.33 seconds. Coverage includes configuration, health, seed data, authentication, commerce, agent behavior, and MCP integration.
 
 ## 11. Deployment topology
 
@@ -443,7 +466,8 @@ Deploy the repository with the Vercel project root directory set to `frontend`. 
 | Prompt-injection handling | Backend invariants plus heuristic sanitization and untrusted-data boundaries | Sanitization is not complete; the hard business rules must remain independent of LLM output. |
 | Order simulator | In-process asyncio task | Suitable for a competition demo; use a durable worker/queue for reliable production scheduling. |
 | Browser auth | JWT in `localStorage` | Simple client integration; prefer a secure HttpOnly cookie and CSRF-aware session design for a hardened deployment. |
-| Live LLM evaluation | A completed 10-intent Groq subset; larger run quota-limited | Run at least the target evaluation size with adequate provider quota before claiming a full live benchmark. |
+| All-inclusive budget enforcement | Budget is used to guide recommendations, but is not yet a hard cap on the final checkout total | Delivery fees can make the final total exceed the stated budget (for example, ₹272 + ₹29 = ₹301 against a ₹300 budget). Users should review the checkout total before confirming; deterministic all-inclusive enforcement remains future work. |
+| Live LLM evaluation | Final consolidated Groq `openai/gpt-oss-20b` run: 25/25, 0 constraint violations | The recorded score is specific to this model, provider, dataset, and run; other models or providers require their own evaluation. |
 | Dataset | Seeded synthetic competition catalog | Results validate the supplied dataset and rules, not real restaurant availability or live delivery logistics. |
 
 ## 13. Reproducibility commands
@@ -459,5 +483,5 @@ python scripts/run_eval.py --mode guardrails --limit 40 --output ../evals/guardr
 For a live run, configure the matching provider key and ensure the account has sufficient quota:
 
 ```bash
-python scripts/run_eval.py --mode live --limit 25 --output ../evals/live_report.json
+python scripts/run_eval.py --mode live --limit 25 --delay-seconds 60 --output ../evals/live_report_postfix_25.json
 ```

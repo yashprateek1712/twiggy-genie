@@ -322,7 +322,7 @@ Run from the `backend/` directory:
 python -m pytest -q tests
 ```
 
-**Verified on 26 December 2026: 20 tests passed.** The suite covers configuration, health, database seeding, authentication, commerce operations, MCP authentication/contracts, and agent behavior, including real Uvicorn and Streamable HTTP MCP integration tests.
+**Verified on 26 December 2026: 21 tests passed.** The suite covers configuration, health, database seeding, authentication, commerce operations, MCP authentication/contracts, and agent behavior, including real Uvicorn and Streamable HTTP MCP integration tests.
 
 ### Deterministic guardrails and MCP contract evaluation
 
@@ -410,6 +410,7 @@ The Docker image runs the seed script before starting Uvicorn. The FastAPI lifes
 - **In-process order simulator:** the optional simulator runs inside the web process. It can pause when a free hosting instance sleeps or restarts. For deterministic demos, call `POST /api/orders/{id}/advance` or run `python -m scripts.order_simulator --once` from `backend/`.
 - **Prompt-injection sanitizer:** regex-based catalog-text sanitization is defense in depth, not a complete natural-language prompt-injection solution. Deterministic commerce rules remain enforced in backend services and do not depend on the regex sanitizer.
 - **Single-restaurant cart:** a cart contains items from one restaurant at a time. Switching restaurants requires `replace_cart=true`.
+- **All-inclusive budget enforcement:** the configured budget guides recommendations, but it is not yet enforced as a hard ceiling on the final checkout total. The ₹29 delivery fee can cause an order to exceed the stated budget (for example, a ₹272 dish plus ₹29 delivery fee totals ₹301 against a ₹300 budget). Users should review the final checkout total before confirming.
 - **Schema evolution:** startup uses `Base.metadata.create_all()`. Alembic migrations should be added before evolving a persistent production schema across releases.
 - **Browser token storage:** the demo frontend stores the JWT in `localStorage`. An `HttpOnly`, `Secure`, appropriately configured cookie-based session would be preferable for a hardened consumer application.
 - **Operational hardening:** rate limiting, observability/alerting, backups, migration workflows, and a formal security review are outside the current competition prototype scope.
