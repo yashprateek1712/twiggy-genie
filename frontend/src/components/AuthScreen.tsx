@@ -145,7 +145,7 @@ export function AuthScreen({
       </header>
 
       <section id="top" className="tg-auth-main relative z-10 mx-auto grid min-h-0 w-full max-w-[1540px] flex-1 grid-cols-1 items-center gap-5 px-4 py-3 sm:px-6 lg:grid-cols-[0.96fr_1.04fr] lg:gap-7 lg:px-8 xl:gap-10 xl:px-12">
-        <section className="relative flex h-full min-h-0 flex-col justify-center pb-[clamp(120px,20vh,176px)] lg:pb-[clamp(145px,22vh,190px)]">
+        <section className="relative flex h-full min-h-0 flex-col justify-center pb-[clamp(150px,19vh,176px)] lg:pb-[clamp(158px,20vh,180px)]">
           <div className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-orange-200 bg-white/90 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#bd5b13] shadow-sm sm:text-[11px]">
             <Sparkles className="h-3.5 w-3.5" /> India AI Open · Round 2
             <span className="ml-1 h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -185,14 +185,17 @@ export function AuthScreen({
             </p>
           </div>
 
-          <div className="tg-auth-mascot pointer-events-none absolute bottom-[-12px] left-0 right-[-1.5rem] h-[clamp(120px,21vh,184px)]">
+          <div
+            aria-hidden="true"
+            className="tg-auth-mascot pointer-events-none absolute bottom-0 left-0 z-0 h-[clamp(150px,19vh,178px)] w-[clamp(150px,17vw,205px)]"
+          >
             <Image
-              src="/images/twiggy-chef-city-illustration.png"
-              alt="Twiggy's friendly chef robot with a serving cloche and city delivery backdrop"
+              src="/images/twiggy-chef-mascot.png"
+              alt=""
               fill
               priority
-              sizes="(max-width: 1024px) 100vw, 52vw"
-              className="object-contain object-left-bottom"
+              sizes="(max-width: 1023px) 165px, 205px"
+              className="object-contain object-bottom"
             />
           </div>
         </section>
@@ -428,13 +431,13 @@ export function AuthScreen({
           .tg-auth-header { height: 56px; }
           .tg-auth-main { padding-top: 6px; padding-bottom: 6px; gap: 18px; }
           .tg-auth-card { padding: 14px; }
-          .tg-auth-mascot { height: 126px; }
+          .tg-auth-mascot { height: 126px; width: 140px; }
         }
         @media (max-width: 1023px) {
           .tg-auth-shell { height: auto; min-height: 100svh; overflow: visible; }
           .tg-auth-main { min-height: 0; grid-template-columns: minmax(0, 1fr); padding-top: 20px; padding-bottom: 20px; }
           .tg-auth-main > section:first-child { min-height: 510px; }
-          .tg-auth-mascot { height: 145px; }
+          .tg-auth-mascot { height: 150px; width: 165px; }
           .tg-auth-card { max-height: none; }
           .tg-auth-form { overflow: visible; }
         }
